@@ -1,0 +1,43 @@
+databases:
+  - name: insightflow-db
+    plan: free
+    databaseName: insightflow
+    user: insightflow
+
+services:
+  - type: web
+    name: insightflow-api
+    runtime: python
+    plan: free
+    region: oregon
+    rootDir: .
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn analytics_api.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+
+  - type: web
+    name: insightflow-dashboard
+    runtime: python
+    plan: free
+    region: oregon
+    rootDir: .
+    buildCommand: bash build.sh
+    startCommand: gunicorn insightflow.wsgi:application --bind 0.0.0.0:$PORT
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: DEBUG
+        value: "False"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: ALLOWED_HOSTS
+        value: ".onrender.com"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: insightflow-db
+          property: connectionString
+      - key: FASTAPI_URL
+        value: https://insightflow-api.onrender.com
